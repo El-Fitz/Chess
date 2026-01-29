@@ -6,7 +6,10 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
+    "build:worker": "esbuild src/worker.ts --bundle --outfile=dist/worker.js --format=esm --platform=browser --external:__STATIC_CONTENT_MANIFEST",
     "dev": "tsx watch src/index.ts",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler deploy",
     "start": "node dist/index.js",
     "test": "vitest",
     "test:run": "vitest run",
@@ -22,14 +25,17 @@
   ],
   "license": "AGPL-3.0",
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240109.0",
     "@types/node": "^20.19.30",
     "@typescript-eslint/eslint-plugin": "^6.19.0",
     "@typescript-eslint/parser": "^6.19.0",
     "@vitest/coverage-v8": "^1.2.0",
+    "esbuild": "^0.19.11",
     "eslint": "^8.56.0",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3",
-    "vitest": "^1.2.0"
+    "vitest": "^1.2.0",
+    "wrangler": "^3.22.4"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
