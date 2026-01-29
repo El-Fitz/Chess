@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess</title>
+  <style>
+    :root {
+      --light-square: #f0d9b5;
+      --dark-square: #b58863;
+      --highlight: rgba(255, 255, 0, 0.4);
+      --last-move: rgba(155, 199, 0, 0.4);
+      --check: rgba(255, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      background: var(--background, #ffffff);
+      color: var(--foreground, #1a1a1a);
+    }
+
+    .container {
+      max-width: 400px;
+      width: 100%;
+    }
+
+    .board-container {
+      position: relative;
+      width: 100%;
+      padding-bottom: 100%;
+      margin-bottom: 12px;
+    }
+
+    .board {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border: 2px solid #333;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .square {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(24px, 5vw, 40px);
+      cursor: default;
+      user-select: none;
+      position: relative;
+    }
+
+    .square.light { background-color: var(--light-square); }
+    .square.dark { background-color: var(--dark-square); }
+    .square.last-move::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--last-move);
+    }
+    .square.check::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--check);
+      border-radius: 50%;
+    }
+
+    .piece {
+      position: relative;
+      z-index: 1;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .coords {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.7;
+    }
+    .coords.file { bottom: 2px; right: 3px; }
+    .coords.rank { top: 2px; left: 3px; }
+    .square.light .coords { color: var(--dark-square); }
+    .square.dark .coords { color: var(--light-square); }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #f5f5f5;
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+
+    .turn-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .turn-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid #333;
+    }
+    .turn-dot.white { background: #fff; }
+    .turn-dot.black { background: #333; }
+
+    .status-text {
+      font-weight: 500;
+    }
+
+    .game-status {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .game-status.in-progress { background: #e8f5e9; color: #2e7d32; }
+    .game-status.check { background: #fff3e0; color: #ef6c00; }
+    .game-status.checkmate { background: #ffebee; color: #c62828; }
+    .game-status.draw { background: #e3f2fd; color: #1565c0; }
+
+    .move-history {
+      background: #f9f9f9;
+      border-radius: 8px;
+      padding: 12px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .move-history h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #666;
+      margin-bottom: 8px;
+    }
+
+    .moves {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-family: 'SF Mono', Monaco, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .move-pair {
+      display: flex;
+      gap: 4px;
+    }
+
+    .move-number {
+      color: #999;
+      min-width: 24px;
+    }
+
+    .move {
+      padding: 2px 4px;
+      border-radius: 2px;
+    }
+    .move:hover {
+      background: #e0e0e0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        --background: #1a1a1a;
+        --foreground: #e0e0e0;
+      }
+      .status-bar, .move-history {
+        background: #2a2a2a;
+      }
+      .game-status.in-progress { background: #1b5e20; color: #a5d6a7; }
+      .game-status.check { background: #e65100; color: #ffcc80; }
+      .game-status.checkmate { background: #b71c1c; color: #ef9a9a; }
+      .game-status.draw { background: #0d47a1; color: #90caf9; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="status-bar">
+      <div class="turn-indicator">
+        <div class="turn-dot" id="turnDot"></div>
+        <span class="status-text" id="turnText">White to move</span>
+      </div>
+      <div class="game-status in-progress" id="gameStatus">In Progress</div>
+    </div>
+
+    <div class="board-container">
+      <div class="board" id="board"></div>
+    </div>
+
+    <div class="move-history" id="historyContainer" style="display: none;">
+      <h3>Moves</h3>
+      <div class="moves" id="moves"></div>
+    </div>
+  </div>
+
+  <script>
+    // Get data from ChatGPT widget runtime
+    const data = window.openai?.toolOutput ?? {};
+    const meta = window.openai?.toolResponseMetadata ?? {};
+
+    // Parse FEN or use default starting position
+    const fen = data.fen ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const turn = data.turn ?? 'white';
+    const isCheck = data.isCheck ?? false;
+    const isCheckmate = data.isCheckmate ?? false;
+    const isStalemate = data.isStalemate ?? false;
+    const isDraw = data.isDraw ?? data.status?.includes('draw') ?? false;
+    const lastMove = data.move;
+    const history = data.history ?? [];
+
+    // Piece mappings
+    const pieceUnicode = {
+      'K': '♔', 'Q': '♕', 'R': '♖', 'B': '♗', 'N': '♘', 'P': '♙',
+      'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟'
+    };
+
+    // Parse FEN to get board state
+    function parseFen(fen) {
+      const board = [];
+      const [position] = fen.split(' ');
+      const rows = position.split('/');
+
+      for (const row of rows) {
+        const boardRow = [];
+        for (const char of row) {
+          const num = parseInt(char, 10);
+          if (isNaN(num)) {
+            boardRow.push(char);
+          } else {
+            for (let i = 0; i < num; i++) {
+              boardRow.push(null);
+            }
+          }
+        }
+        board.push(boardRow);
+      }
+      return board;
+    }
+
+    // Find king position for check highlighting
+    function findKing(board, color) {
+      const kingChar = color === 'white' ? 'K' : 'k';
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          if (board[row][col] === kingChar) {
+            return { row, col };
+          }
+        }
+      }
+      return null;
+    }
+
+    // Render the board
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      const board = parseFen(fen);
+      const kingPos = isCheck ? findKing(board, turn) : null;
+
+      boardEl.innerHTML = '';
+
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const square = document.createElement('div');
+          const isLight = (row + col) % 2 === 0;
+          square.className = `square ${isLight ? 'light' : 'dark'}`;
+
+          // Add check highlight
+          if (kingPos && kingPos.row === row && kingPos.col === col) {
+            square.classList.add('check');
+          }
+
+          // Add piece
+          const piece = board[row][col];
+          if (piece) {
+            const pieceEl = document.createElement('span');
+            pieceEl.className = 'piece';
+            pieceEl.textContent = pieceUnicode[piece] ?? piece;
+            square.appendChild(pieceEl);
+          }
+
+          // Add coordinates on edge squares
+          if (col === 0) {
+            const rank = document.createElement('span');
+            rank.className = 'coords rank';
+            rank.textContent = 8 - row;
+            square.appendChild(rank);
+          }
+          if (row === 7) {
+            const file = document.createElement('span');
+            file.className = 'coords file';
+            file.textContent = 'abcdefgh'[col];
+            square.appendChild(file);
+          }
+
+          boardEl.appendChild(square);
+        }
+      }
+    }
+
+    // Update status display
+    function updateStatus() {
+      const turnDot = document.getElementById('turnDot');
+      const turnText = document.getElementById('turnText');
+      const gameStatus = document.getElementById('gameStatus');
+
+      turnDot.className = `turn-dot ${turn}`;
+
+      if (isCheckmate) {
+        const winner = turn === 'white' ? 'Black' : 'White';
+        turnText.textContent = `${winner} wins!`;
+        gameStatus.textContent = 'Checkmate';
+        gameStatus.className = 'game-status checkmate';
+      } else if (isStalemate) {
+        turnText.textContent = 'Stalemate';
+        gameStatus.textContent = 'Draw';
+        gameStatus.className = 'game-status draw';
+      } else if (isDraw) {
+        turnText.textContent = 'Game drawn';
+        gameStatus.textContent = 'Draw';
+        gameStatus.className = 'game-status draw';
+      } else if (isCheck) {
+        turnText.textContent = `${turn === 'white' ? 'White' : 'Black'} in check`;
+        gameStatus.textContent = 'Check';
+        gameStatus.className = 'game-status check';
+      } else {
+        turnText.textContent = `${turn === 'white' ? 'White' : 'Black'} to move`;
+        gameStatus.textContent = 'In Progress';
+        gameStatus.className = 'game-status in-progress';
+      }
+    }
+
+    // Render move history
+    function renderHistory() {
+      if (history.length === 0) return;
+
+      const container = document.getElementById('historyContainer');
+      const movesEl = document.getElementById('moves');
+      container.style.display = 'block';
+
+      movesEl.innerHTML = '';
+      for (let i = 0; i < history.length; i += 2) {
+        const moveNum = Math.floor(i / 2) + 1;
+        const pair = document.createElement('div');
+        pair.className = 'move-pair';
+
+        pair.innerHTML = `
+          <span class="move-number">${moveNum}.</span>
+          <span class="move">${history[i]}</span>
+          ${history[i + 1] ? `<span class="move">${history[i + 1]}</span>` : ''}
+        `;
+        movesEl.appendChild(pair);
+      }
+
+      // Scroll to bottom
+      movesEl.scrollTop = movesEl.scrollHeight;
+    }
+
+    // Initialize
+    renderBoard();
+    updateStatus();
+    renderHistory();
+  </script>
+</body>
+</html>

@@ -6,7 +6,8 @@ import {
   ListResourcesRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { ChessEngine, GameState } from '../chess/index.js';
+import { ChessEngine } from '../chess/index.js';
+import { getChessWidgetHtml } from '../ui/index.js';
 
 // In-memory game storage (stateless per session)
 const games = new Map<string, ChessEngine>();
@@ -153,7 +154,7 @@ export function createChessServer(): Server {
           {
             uri,
             mimeType: 'text/html+skybridge',
-            text: getChessBoardWidget(),
+            text: getChessWidgetHtml(),
           },
         ],
       };
@@ -352,79 +353,6 @@ export function createChessServer(): Server {
   });
 
   return server;
-}
-
-function getChessBoardWidget(): string {
-  // Inline HTML widget for the chess board
-  // This will be expanded in the UI task
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chess Board</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 16px;
-      background: var(--background, #fff);
-      color: var(--foreground, #000);
-    }
-    .container { max-width: 400px; width: 100%; }
-    .board {
-      font-family: monospace;
-      font-size: 18px;
-      line-height: 1.4;
-      white-space: pre;
-      background: #f5f5f5;
-      padding: 12px;
-      border-radius: 8px;
-      margin-bottom: 12px;
-    }
-    .status {
-      text-align: center;
-      padding: 8px;
-      background: #e8f4e8;
-      border-radius: 4px;
-      font-weight: 500;
-    }
-    .check { background: #fff3e0; }
-    .checkmate { background: #ffebee; }
-    .draw { background: #e3f2fd; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <pre class="board" id="board"></pre>
-    <div class="status" id="status"></div>
-  </div>
-  <script>
-    const data = window.openai?.toolOutput ?? {};
-    const board = data.board ?? '  a b c d e f g h\\n8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜\\n7 ♟ ♟ ♟ ♟ ♟ ♟ ♟ ♟\\n6 · · · · · · · ·\\n5 · · · · · · · ·\\n4 · · · · · · · ·\\n3 · · · · · · · ·\\n2 ♙ ♙ ♙ ♙ ♙ ♙ ♙ ♙\\n1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖';
-
-    document.getElementById('board').textContent = board;
-
-    const statusEl = document.getElementById('status');
-    if (data.isCheckmate) {
-      statusEl.textContent = 'Checkmate! ' + (data.turn === 'white' ? 'Black' : 'White') + ' wins!';
-      statusEl.classList.add('checkmate');
-    } else if (data.isCheck) {
-      statusEl.textContent = 'Check! ' + (data.turn === 'white' ? 'White' : 'Black') + ' to move.';
-      statusEl.classList.add('check');
-    } else if (data.isStalemate || data.status?.includes('draw')) {
-      statusEl.textContent = 'Game drawn';
-      statusEl.classList.add('draw');
-    } else {
-      statusEl.textContent = (data.turn === 'white' ? 'White' : 'Black') + ' to move';
-    }
-  </script>
-</body>
-</html>
-  `.trim();
 }
 
 // Main entry point
